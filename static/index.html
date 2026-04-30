@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sea Whisper - 海语</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Georgia', serif;
+            background: linear-gradient(135deg, #1a3a4a 0%, #0d1f2d 100%);
+            color: #e8d5b7;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .subtitle { color: #8fa8b8; margin-bottom: 20px; }
+        .game-container {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(0,20,40,0.8);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .stat { text-align: center; }
+        .stat-value { font-size: 1.5em; color: #ffd700; }
+        .stat-label { font-size: 0.8em; color: #8fa8b8; }
+        .narrative-box {
+            background: rgba(0,0,0,0.3);
+            padding: 20px;
+            border-radius: 10px;
+            min-height: 100px;
+            margin-bottom: 20px;
+            font-style: italic;
+            line-height: 1.6;
+        }
+        .voice-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 10px;
+            margin-bottom: 20px;
+        }
+        .mic-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 3px solid #ffd700;
+            background: rgba(255,215,0,0.1);
+            color: #ffd700;
+            font-size: 28px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .mic-btn:hover { background: rgba(255,215,0,0.3); }
+        .mic-btn.listening {
+            animation: pulse 1s infinite;
+            background: rgba(255,100,100,0.3);
+            border-color: #ff6464;
+        }
+        .mic-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+        .voice-status {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        .voice-text { font-size: 0.9em; color: #8fa8b8; }
+        .voice-result {
+            font-size: 1.1em;
+            color: #ffd700;
+            min-height: 24px;
+            font-weight: bold;
+        }
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .option-btn {
+            padding: 20px;
+            background: linear-gradient(145deg, #2a4a5a, #1a3a4a);
+            border: 2px solid #4a6a7a;
+            border-radius: 10px;
+            color: #e8d5b7;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .option-btn:hover {
+            background: linear-gradient(145deg, #3a5a6a, #2a4a5a);
+            border-color: #ffd700;
+        }
+        .option-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .audio-controls {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 10px;
+        }
+        .audio-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: #e8d5b7;
+            cursor: pointer;
+            font-size: 18px;
+        }
+        .log-panel {
+            max-height: 150px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+        .log-entry { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .log-entry:last-child { border-bottom: none; }
+        .debug-panel {
+            position: fixed;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.75em;
+            max-width: 300px;
+            color: #aaa;
+        }
+        .debug-panel .error { color: #ff6464; }
+        .debug-panel .success { color: #64ff64; }
+        .start-container {
+            text-align: center;
+            padding: 40px;
+        }
+        .start-btn {
+            padding: 20px 60px;
+            font-size: 1.5em;
+            background: linear-gradient(145deg, #2a4a5a, #1a3a4a);
+            border: 3px solid #ffd700;
+            border-radius: 15px;
+            color: #ffd700;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .start-btn:hover {
+            background: linear-gradient(145deg, #3a5a6a, #2a4a5a);
+            transform: scale(1.05);
+        }
+        .permission-note {
+            margin-top: 20px;
+            color: #8fa8b8;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="audio-controls">
+        <button class="audio-btn" id="musicToggle" title="Background Music">🎵</button>
+        <button class="audio-btn" id="sfxToggle" title="Sound Effects">🔊</button>
+    </div>
+
+    <h1>⚓ Sea Whisper</h1>
+    <p class="subtitle">语音驱动的航海冒险</p>
+
+    <div class="start-container" id="startArea">
+        <button class="start-btn" id="startBtn">开始新游戏</button>
+        <p class="permission-note">请点击开始，然后授权麦克风使用</p>
+    </div>
+
+    <div class="game-container" id="gameArea" style="display:none;">
+        <div class="status-bar">
+            <div class="stat"><div class="stat-value" id="goldDisplay">0</div><div class="stat-label">金币</div></div>
+            <div class="stat"><div class="stat-value" id="cityDisplay">-</div><div class="stat-label">城市</div></div>
+            <div class="stat"><div class="stat-value" id="cargoDisplay">0</div><div class="stat-label">货物</div></div>
+            <div class="stat"><div class="stat-value" id="cluesDisplay">0</div><div class="stat-label">线索</div></div>
+        </div>
+
+        <div class="narrative-box" id="narrativeBox">
+            欢迎来到大航海时代...
+        </div>
+
+        <div class="voice-indicator">
+            <button class="mic-btn" id="micBtn">🎤</button>
+            <div class="voice-status">
+                <span class="voice-text" id="voiceStatus">点击麦克风开始语音</span>
+                <span class="voice-result" id="voiceResult"></span>
+            </div>
+        </div>
+
+        <div class="options-grid" id="optionsGrid">
+        </div>
+
+        <div class="log-panel" id="logPanel"></div>
+    </div>
+
+    <div class="debug-panel" id="debugPanel">
+        <div>语音系统状态: <span id="voiceSupport">检查中...</span></div>
+        <div id="debugLog"></div>
+    </div>
+
+    <script>
+        // Debug logger
+        function debug(msg, type = 'info') {
+            const panel = document.getElementById('debugLog');
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            panel.appendChild(div);
+            console.log(`[${type}] ${msg}`);
+        }
+
+        // Check browser support
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const hasSpeechSupport = !!SpeechRecognition;
+        document.getElementById('voiceSupport').textContent = hasSpeechSupport ? '✅ 支持' : '❌ 不支持';
+        document.getElementById('voiceSupport').className = hasSpeechSupport ? 'success' : 'error';
+
+        if (!hasSpeechSupport) {
+            debug('浏览器不支持语音识别，请使用 Chrome/Edge/Safari', 'error');
+        }
+
+        // Audio System
+        class AudioSystem {
+            constructor() {
+                this.audioCtx = null;
+                this.musicEnabled = true;
+                this.sfxEnabled = true;
+                this.currentMusic = null;
+                this.musicNodes = [];
+                this.musicInterval = null;
+            }
+
+            init() {
+                if (!this.audioCtx) {
+                    this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    debug('Audio context initialized', 'success');
+                }
+                if (this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            }
+
+            playPortMusic() {
+                if (!this.musicEnabled) return;
+                this.stopMusic();
+                this.init();
+
+                const ctx = this.audioCtx;
+                const bassOsc = ctx.createOscillator();
+                const bassGain = ctx.createGain();
+                bassOsc.type = 'sine';
+                bassOsc.frequency.setValueAtTime(110, ctx.currentTime);
+                bassGain.gain.setValueAtTime(0.12, ctx.currentTime);
+                bassOsc.connect(bassGain);
+                bassGain.connect(ctx.destination);
+                bassOsc.start();
+
+                const notes = [220, 262, 294, 330, 392, 440];
+                const pattern = [0, 2, 3, 2, 0, 4, 3, 2];
+
+                const playNote = (freq, time, dur = 0.3) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, time);
+                    gain.gain.setValueAtTime(0.08, time);
+                    gain.gain.exponentialRampToValueAtTime(0.01, time + dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(time);
+                    osc.stop(time + dur);
+                };
+
+                const playPattern = () => {
+                    if (!this.musicEnabled) return;
+                    const now = ctx.currentTime;
+                    pattern.forEach((p, i) => {
+                        playNote(notes[p], now + i * 0.5);
+                    });
+                };
+
+                playPattern();
+                this.musicInterval = setInterval(playPattern, 4000);
+                this.musicNodes.push(bassOsc);
+                debug('Playing port music', 'success');
+            }
+
+            playSailingMusic() {
+                if (!this.musicEnabled) return;
+                this.stopMusic();
+                this.init();
+
+                const ctx = this.audioCtx;
+                const padOsc = ctx.createOscillator();
+                const padGain = ctx.createGain();
+                padOsc.type = 'sine';
+                padOsc.frequency.setValueAtTime(165, ctx.currentTime);
+                padGain.gain.setValueAtTime(0.15, ctx.currentTime);
+                padOsc.connect(padGain);
+                padGain.connect(ctx.destination);
+                padOsc.start();
+
+                const notes = [165, 196, 220, 262, 330, 392];
+                const playMelody = () => {
+                    if (!this.musicEnabled) return;
+                    const now = ctx.currentTime;
+                    for (let i = 0; i < 6; i++) {
+                        const freq = notes[Math.floor(Math.random() * notes.length)];
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.7);
+                        osc.frequency.exponentialRampToValueAtTime(freq * 1.2, now + i * 0.7 + 0.5);
+                        gain.gain.setValueAtTime(0.06, now + i * 0.7);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.7 + 0.5);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + i * 0.7);
+                        osc.stop(now + i * 0.7 + 0.6);
+                    }
+                };
+
+                playMelody();
+                this.musicInterval = setInterval(playMelody, 5000);
+                this.musicNodes.push(padOsc);
+            }
+
+            playVictoryMusic() {
+                if (!this.musicEnabled) return;
+                this.stopMusic();
+                this.init();
+
+                const ctx = this.audioCtx;
+                [262, 330, 392, 523, 659, 784].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.15);
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.15);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.15 + 0.4);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + i * 0.15);
+                    osc.stop(ctx.currentTime + i * 0.15 + 0.5);
+                });
+            }
+
+            stopMusic() {
+                if (this.musicInterval) {
+                    clearInterval(this.musicInterval);
+                    this.musicInterval = null;
+                }
+                this.musicNodes.forEach(node => {
+                    try { node.stop(); } catch(e) {}
+                });
+                this.musicNodes = [];
+            }
+
+            playSound(type) {
+                if (!this.sfxEnabled) return;
+                this.init();
+
+                const ctx = this.audioCtx;
+                if (type === 'coins') {
+                    for (let i = 0; i < 5; i++) {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(800 + Math.random() * 400, ctx.currentTime + i * 0.05);
+                        gain.gain.setValueAtTime(0.1, ctx.currentTime + i * 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.05 + 0.1);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(ctx.currentTime + i * 0.05);
+                        osc.stop(ctx.currentTime + i * 0.05 + 0.15);
+                    }
+                } else if (type === 'discovery') {
+                    [523, 659, 784].forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.15);
+                        gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.15);
+                        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.15 + 0.3);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(ctx.currentTime + i * 0.15);
+                        osc.stop(ctx.currentTime + i * 0.15 + 0.4);
+                    });
+                }
+            }
+        }
+
+        // Voice System
+        class VoiceSystem {
+            constructor(game) {
+                this.game = game;
+                this.recognition = null;
+                this.synthesis = window.speechSynthesis;
+                this.listening = false;
+
+                if (hasSpeechSupport) {
+                    this.recognition = new SpeechRecognition();
+                    this.recognition.continuous = false;
+                    this.recognition.interimResults = true;
+                    this.recognition.maxAlternatives = 3;
+                    this.recognition.lang = 'zh-CN';
+
+                    this.recognition.onstart = () => {
+                        debug('Recognition started', 'success');
+                        document.getElementById('micBtn').classList.add('listening');
+                        document.getElementById('voiceStatus').textContent = '🎤 正在聆听...';
+                        document.getElementById('voiceResult').textContent = '';
+                    };
+
+                    this.recognition.onresult = (event) => {
+                        const result = event.results[event.results.length - 1];
+                        const transcript = result[0].transcript;
+                        const confidence = result[0].confidence;
+
+                        debug(`识别: "${transcript}" (置信度: ${(confidence * 100).toFixed(0)}%)`, 'success');
+                        document.getElementById('voiceResult').textContent = `"${transcript}"`;
+
+                        if (result.isFinal) {
+                            debug(`最终结果: "${transcript}"`, 'success');
+                            this.game.processVoice(transcript);
+                        }
+                    };
+
+                    this.recognition.onerror = (event) => {
+                        debug(`语音错误: ${event.error}`, 'error');
+                        this.stopListening();
+
+                        if (event.error === 'not-allowed') {
+                            document.getElementById('voiceStatus').textContent = '❌ 请授权麦克风';
+                        } else if (event.error === 'no-speech') {
+                            document.getElementById('voiceStatus').textContent = '未检测到语音，请重试';
+                        } else {
+                            document.getElementById('voiceStatus').textContent = `错误: ${event.error}`;
+                        }
+                    };
+
+                    this.recognition.onend = () => {
+                        debug('Recognition ended', 'info');
+                        this.listening = false;
+                        document.getElementById('micBtn').classList.remove('listening');
+                        if (!document.getElementById('voiceStatus').textContent.includes('错误')) {
+                            document.getElementById('voiceStatus').textContent = '点击麦克风开始语音';
+                        }
+                    };
+
+                    debug('Voice system initialized', 'success');
+                } else {
+                    debug('Speech recognition not available', 'error');
+                }
+            }
+
+            startListening() {
+                if (!this.recognition) {
+                    debug('Recognition not available', 'error');
+                    return;
+                }
+
+                if (this.listening) {
+                    debug('Already listening', 'info');
+                    return;
+                }
+
+                try {
+                    debug('Starting recognition...', 'info');
+                    this.listening = true;
+                    this.recognition.start();
+                } catch (e) {
+                    debug(`Start error: ${e.message}`, 'error');
+                    this.listening = false;
+                }
+            }
+
+            stopListening() {
+                this.listening = false;
+                if (this.recognition) {
+                    try {
+                        this.recognition.stop();
+                        debug('Recognition stopped', 'info');
+                    } catch(e) {
+                        debug(`Stop error: ${e.message}`, 'error');
+                    }
+                }
+                document.getElementById('micBtn').classList.remove('listening');
+            }
+
+            speak(text, lang = 'zh-CN') {
+                // Cancel any ongoing speech
+                this.synthesis.cancel();
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = lang;
+                utterance.rate = 0.9;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+
+                // Get Chinese voice if available
+                const voices = this.synthesis.getVoices();
+                const zhVoice = voices.find(v => v.lang.includes('zh') || v.lang.includes('CN'));
+                if (zhVoice) {
+                    utterance.voice = zhVoice;
+                }
+
+                utterance.onstart = () => debug(`Speaking: "${text.substring(0, 20)}..."`, 'info');
+                utterance.onerror = (e) => debug(`Speech error: ${e.error}`, 'error');
+
+                this.synthesis.speak(utterance);
+            }
+        }
+
+        // Main Game Class
+        class SeaWhisperGame {
+            constructor() {
+                this.sessionId = 'session_' + Date.now();
+                this.lang = 'zh';
+                this.audio = new AudioSystem();
+                this.voice = null;
+                this.state = 'init';
+                this.currentOptions = [];
+
+                this.initUI();
+            }
+
+            initUI() {
+                document.getElementById('startBtn').addEventListener('click', () => this.startGame());
+
+                const micBtn = document.getElementById('micBtn');
+                micBtn.addEventListener('click', () => {
+                    debug('Mic button clicked', 'info');
+                    if (this.voice) {
+                        this.voice.startListening();
+                    } else {
+                        debug('Voice system not ready', 'error');
+                    }
+                });
+
+                document.getElementById('musicToggle').addEventListener('click', () => {
+                    this.audio.musicEnabled = !this.audio.musicEnabled;
+                    if (!this.audio.musicEnabled) {
+                        this.audio.stopMusic();
+                    }
+                    document.getElementById('musicToggle').textContent = this.audio.musicEnabled ? '🎵' : '🎵❌';
+                });
+
+                document.getElementById('sfxToggle').addEventListener('click', () => {
+                    this.audio.sfxEnabled = !this.audio.sfxEnabled;
+                    document.getElementById('sfxToggle').textContent = this.audio.sfxEnabled ? '🔊' : '🔇';
+                });
+            }
+
+            async startGame() {
+                try {
+                    debug('Starting game...', 'info');
+
+                    const response = await fetch('/api/new_game', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            session_id: this.sessionId,
+                            name: '船长',
+                            lang: this.lang
+                        })
+                    });
+
+                    const data = await response.json();
+                    debug(`Game started: ${JSON.stringify(data.player)}`, 'success');
+
+                    if (data.success) {
+                        document.getElementById('startArea').style.display = 'none';
+                        document.getElementById('gameArea').style.display = 'block';
+
+                        this.voice = new VoiceSystem(this);
+                        this.audio.playPortMusic();
+
+                        this.updateStatus(data);
+                        this.narrate(`欢迎，${data.player.name}！你在${data.city.name}开始了航海生涯。`);
+                        this.showMainMenu();
+                    }
+                } catch (err) {
+                    debug('Failed to start game: ' + err.message, 'error');
+                    this.log('连接服务器失败，请确保后端运行在 http://localhost:5001');
+                }
+            }
+
+            async updateStatus(extraData = null) {
+                try {
+                    const response = await fetch(`/api/status?session_id=${this.sessionId}`);
+                    const status = await response.json();
+
+                    document.getElementById('goldDisplay').textContent = status.player.gold;
+                    document.getElementById('cityDisplay').textContent = status.player.city || '-';
+                    document.getElementById('cargoDisplay').textContent = Object.keys(status.player.cargo).length;
+                    document.getElementById('cluesDisplay').textContent = status.player.clues;
+                } catch (err) {
+                    debug('Status update failed: ' + err.message, 'error');
+                }
+            }
+
+            narrate(text) {
+                document.getElementById('narrativeBox').textContent = text;
+                if (this.voice) {
+                    this.voice.speak(text);
+                }
+            }
+
+            log(text) {
+                const panel = document.getElementById('logPanel');
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.textContent = text;
+                panel.insertBefore(entry, panel.firstChild);
+            }
+
+            showMainMenu() {
+                this.state = 'menu';
+                this.currentOptions = [
+                    { id: 'market', label: '🏪 市场', action: () => this.showMarket() },
+                    { id: 'tavern', label: '🍷 酒馆', action: () => this.showTavern() },
+                    { id: 'travel', label: '🗺️ 航行', action: () => this.showTravel() },
+                    { id: 'status', label: '📊 状态', action: () => this.showFullStatus() }
+                ];
+                this.renderOptions();
+                this.narrate('选择行动：市场、酒馆、航行或查看状态。');
+            }
+
+            renderOptions() {
+                const grid = document.getElementById('optionsGrid');
+                grid.innerHTML = '';
+
+                this.currentOptions.forEach((opt, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.textContent = `${i + 1}. ${opt.label}`;
+                    btn.addEventListener('click', opt.action);
+                    grid.appendChild(btn);
+                });
+            }
+
+            processVoice(transcript) {
+                const text = transcript.trim();
+                const textLower = text.toLowerCase();
+                this.log(`你说: "${text}"`);
+                debug(`Processing: "${text}"`, 'info');
+
+                // Number matching (Chinese and Arabic)
+                const numberMap = {
+                    '一': 0, '二': 1, '两': 1, '三': 2, '四': 3,
+                    '1': 0, '2': 1, '3': 2, '4': 3,
+                    '一.': 0, '二.': 1, '三.': 2, '四.': 3,
+                    '1.': 0, '2.': 1, '3.': 2, '4.': 3
+                };
+
+                // Check for number at start
+                for (const [key, value] of Object.entries(numberMap)) {
+                    if (text.startsWith(key) || textLower.startsWith(key)) {
+                        debug(`Matched number: ${key} -> option ${value + 1}`, 'success');
+                        if (this.currentOptions[value]) {
+                            this.currentOptions[value].action();
+                            return;
+                        }
+                    }
+                }
+
+                // Keyword matching
+                const keywords = {
+                    '市场': () => this.showMarket(),
+                    '买': () => this.showMarket(),
+                    '卖': () => this.showMarket(),
+                    '交易': () => this.showMarket(),
+                    '酒馆': () => this.showTavern(),
+                    '酒': () => this.showTavern(),
+                    '说话': () => this.showTavern(),
+                    '航': () => this.showTravel(),
+                    '航行': () => this.showTravel(),
+                    '出海': () => this.showTravel(),
+                    '旅行': () => this.showTravel(),
+                    '状态': () => this.showFullStatus(),
+                    '线索': () => this.showFullStatus(),
+                    '宝藏': () => this.findTreasure(),
+                    '返回': () => this.showMainMenu(),
+                    '回去': () => this.showMainMenu(),
+                    '取消': () => this.showMainMenu(),
+                };
+
+                for (const [keyword, action] of Object.entries(keywords)) {
+                    if (text.includes(keyword) || textLower.includes(keyword)) {
+                        debug(`Matched keyword: ${keyword}`, 'success');
+                        action();
+                        return;
+                    }
+                }
+
+                // No match
+                debug(`No match found for: "${text}"`, 'error');
+                this.narrate(`没听懂，请说"一"到"四"选择选项，或者说"市场"、"酒馆"、"航行"。`);
+            }
+
+            async showMarket() {
+                try {
+                    const response = await fetch(`/api/market/goods?session_id=${this.sessionId}`);
+                    const data = await response.json();
+
+                    this.narrate(`市场商品，你有 ${data.player_gold} 金币。`);
+
+                    this.currentOptions = data.goods.map((g, i) => ({
+                        id: `buy_${g.index}`,
+                        label: `${g.name} ${g.price}g`,
+                        action: () => this.buyGoods(g.index, Math.min(5, g.can_buy))
+                    }));
+
+                    this.currentOptions.push({
+                        id: 'back',
+                        label: '返回',
+                        action: () => this.showMainMenu()
+                    });
+
+                    this.renderOptions();
+                } catch (err) {
+                    debug('Market error: ' + err.message, 'error');
+                }
+            }
+
+            async buyGoods(index, quantity) {
+                try {
+                    const response = await fetch('/api/market/buy', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            session_id: this.sessionId,
+                            index: index,
+                            quantity: quantity
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        this.audio.playSound('coins');
+                        this.log(data.message);
+                        this.narrate(data.message);
+                    } else {
+                        this.log('❌ ' + data.message);
+                        this.narrate(data.message);
+                    }
+
+                    this.updateStatus();
+                    this.showMarket();
+                } catch (err) {
+                    debug('Buy error: ' + err.message, 'error');
+                }
+            }
+
+            async showTavern() {
+                try {
+                    const response = await fetch(`/api/tavern/npcs?session_id=${this.sessionId}`);
+                    const data = await response.json();
+
+                    this.narrate(`酒馆里有几位可以交谈的人。`);
+
+                    this.currentOptions = data.npcs.map((npc) => ({
+                        id: `talk_${npc.index}`,
+                        label: `${npc.name}`,
+                        action: () => this.talkToNpc(npc.index)
+                    }));
+
+                    this.currentOptions.push({
+                        id: 'back',
+                        label: '返回',
+                        action: () => this.showMainMenu()
+                    });
+
+                    this.renderOptions();
+                } catch (err) {
+                    debug('Tavern error: ' + err.message, 'error');
+                }
+            }
+
+            async talkToNpc(index) {
+                try {
+                    const response = await fetch('/api/tavern/talk', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            session_id: this.sessionId,
+                            index: index
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        this.narrate(`${data.npc_name}：${data.content}`);
+
+                        if (data.clue_collected) {
+                            this.audio.playSound('discovery');
+                            this.log('📜 发现线索！');
+                        }
+
+                        this.updateStatus();
+                    }
+                } catch (err) {
+                    debug('Talk error: ' + err.message, 'error');
+                }
+
+                setTimeout(() => this.showTavern(), 1000);
+            }
+
+            async showTravel() {
+                try {
+                    const response = await fetch(`/api/travel/destinations?session_id=${this.sessionId}`);
+                    const data = await response.json();
+
+                    this.narrate(`选择目的地航行。`);
+
+                    this.currentOptions = data.destinations.map((dest) => ({
+                        id: `sail_${dest.name}`,
+                        label: `${dest.name}`,
+                        action: () => this.sailTo(dest.name)
+                    }));
+
+                    this.currentOptions.push({
+                        id: 'back',
+                        label: '返回',
+                        action: () => this.showMainMenu()
+                    });
+
+                    this.renderOptions();
+                } catch (err) {
+                    debug('Travel error: ' + err.message, 'error');
+                }
+            }
+
+            async sailTo(destination) {
+                try {
+                    this.state = 'sailing';
+                    this.audio.playSailingMusic();
+                    this.narrate('扬帆起航！');
+
+                    const response = await fetch('/api/travel/sail', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            session_id: this.sessionId,
+                            destination: destination
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        this.log(`航行 ${data.days} 天到达 ${data.destination}`);
+
+                        if (data.events && data.events.length > 0) {
+                            for (const event of data.events) {
+                                this.log(`${event.description}`);
+                                if (event.narrative) {
+                                    await new Promise(r => setTimeout(r, 2000));
+                                    this.narrate(event.narrative);
+                                }
+                            }
+                        }
+
+                        this.audio.stopMusic();
+                        this.audio.playPortMusic();
+                        this.narrate(`抵达 ${data.destination}，金币 ${data.player_gold}。`);
+                        this.updateStatus();
+                    }
+
+                    this.showMainMenu();
+                } catch (err) {
+                    debug('Sail error: ' + err.message, 'error');
+                }
+            }
+
+            async showFullStatus() {
+                try {
+                    const response = await fetch(`/api/clues?session_id=${this.sessionId}`);
+                    const data = await response.json();
+
+                    let statusText = `已收集 ${data.total} 条线索。`;
+                    if (data.can_find_treasure) {
+                        statusText += '可以寻找宝藏了！';
+                    }
+
+                    this.narrate(statusText);
+                    this.log(statusText);
+
+                    this.currentOptions = [
+                        { id: 'treasure', label: '💎 寻找宝藏', action: () => this.findTreasure() },
+                        { id: 'back', label: '返回', action: () => this.showMainMenu() }
+                    ];
+                    this.renderOptions();
+                } catch (err) {
+                    debug('Status error: ' + err.message, 'error');
+                }
+            }
+
+            async findTreasure() {
+                try {
+                    const response = await fetch('/api/treasure/find', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ session_id: this.sessionId })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        this.audio.playVictoryMusic();
+                        this.narrate(data.message);
+                        this.log(`🎉 ${data.message} 获得 ${data.reward} 金币！`);
+                    } else {
+                        this.narrate(data.message);
+                    }
+
+                    this.updateStatus();
+                } catch (err) {
+                    debug('Treasure error: ' + err.message, 'error');
+                }
+
+                this.showMainMenu();
+            }
+        }
+
+        // Initialize game when page loads
+        const game = new SeaWhisperGame();
+
+        // Load voices (needed for some browsers)
+        if (window.speechSynthesis) {
+            window.speechSynthesis.onvoiceschanged = () => {
+                debug('Voices loaded: ' + window.speechSynthesis.getVoices().length, 'success');
+            };
+        }
+    </script>
+</body>
+</html>

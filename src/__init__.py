@@ -1,0 +1,1 @@
+# Sea Whisper - Voice-driven narrative sailing simulation
